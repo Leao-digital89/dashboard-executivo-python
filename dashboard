@@ -1,0 +1,79 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+import streamlit as st
+
+st.set_page_config(
+    page_title="Dashboard Executivo - Entregas",
+    layout="wide"
+)
+
+st.title("📊 Dashboard Executivo – Entregas por Segmento")
+
+caminho = "Entregas_por_Segmento.xlsx"
+df = pd.read_excel(caminho)
+
+df = df.dropna(how="all")
+
+
+df = df[df["Entregas por Segmento"].notna()]
+
+df["Segmento"] = ""
+
+df.loc[df["Entregas por Segmento"].str.contains("Executiva", na=False), "Segmento"] = "Aviação Executiva"
+df.loc[df["Entregas por Segmento"].str.contains("Comercial", na=False), "Segmento"] = "Aviação Comercial"
+df.loc[df["Entregas por Segmento"].str.contains("Defesa", na=False), "Segmento"] = "Defesa"
+
+df["Segmento"] = df["Segmento"].replace("", method="ffill")
+
+df = df[~df["Entregas por Segmento"].str.contains("Aviação", na=False)]
+
+total_9m25 = df["9M25"].sum()
+total_9m24 = df["9M24"].sum()
+crescimento_yoy = ((total_9m25 - total_9m24) / total_9m24) * 100
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric("✈️ Entregas 9M25", f"{int(total_9m25)}")
+col2.metric("📦 Entregas 9M24", f"{int(total_9m24)}")
+col3.metric("📈 Crescimento YoY", f"{crescimento_yoy:.1f}%")
+
+st.divider()
+
+segmentos = df.groupby("Segmento")[["9M25", "9M24"]].sum().reset_index()
+
+fig, ax = plt.subplots()
+
+ax.bar(segmentos["Segmento"], segmentos["9M25"], label="9M25")
+ax.bar(segmentos["Segmento"], segmentos["9M24"], bottom=segmentos["9M25"]*0, alpha=0.6, label="9M24")
+
+ax.set_title("Entregas por Segmento")
+ax.set_ylabel("Número de Entregas")
+ax.legend()
+
+st.pyplot(fig)
+
+st.divider()
+
+fig2, ax2 = plt.subplots()
+
+ax2.pie(
+    segmentos["9M25"],
+    labels=segmentos["Segmento"],
+    autopct="%1.1f%%",
+    startangle=90
+)
+
+ax2.set_title("Participação por Segmento – 9M25")
+
+st.pyplot(fig2)
+
+st.divider()
+
+
+st.subheader("📋 Detalhe por Segmento")
+
+segmentos["Crescimento_%"] = (
+    (segmentos["9M25"] - segmentos["9M24"]) / segmentos["9M24"] * 100
+)
+
+st.dataframe(segmentos)
